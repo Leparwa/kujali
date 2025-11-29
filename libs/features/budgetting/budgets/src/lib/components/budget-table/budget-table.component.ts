@@ -24,7 +24,10 @@ export class BudgetTableComponent {
 
   private _sbS = new SubSink();
 
-  @Input() budgets$: Observable<{overview: BudgetRecord[], budgets: any[]}>;
+  // @Input() budgets$: Observable<{overview: BudgetRecord[], budgets: any[]}>;
+  // @Input() canPromote = false;
+
+  @Input() budgets: {overview: BudgetRecord[], budgets: any[]};
   @Input() canPromote = false;
 
   @Output() doPromote: EventEmitter<void> = new EventEmitter();
@@ -42,12 +45,21 @@ export class BudgetTableComponent {
               private _dialog: MatDialog,
   ) { }
 
-  ngOnInit(): void {
-    this._sbS.sink = this.budgets$.pipe(tap((o) => {
-      this.overviewBudgets = o.overview;
-      this.dataSource.data = o.budgets;
-    })).subscribe();
+    ngOnChanges(): void {
+    if (this.budgets) {
+      this.overviewBudgets = this.budgets.overview;
+      this.dataSource.data = this.budgets.budgets;
+    }
   }
+
+  // ngOnInit(): void {
+  //   this._sbS.sink = this.budgets$.pipe(tap((o) => {
+  //     this.overviewBudgets = o.overview;
+  //     this.dataSource.data = o.budgets;
+  //   })).subscribe();
+  // }
+
+  
 
   /** 
  * Checks whether the user has access to a certain feature.

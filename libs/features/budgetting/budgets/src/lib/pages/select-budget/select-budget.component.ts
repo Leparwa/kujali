@@ -1,4 +1,4 @@
-import { Component, OnInit, ViewChild } from '@angular/core';
+import { Component, OnInit, ViewChild inject, signal, computed, effect } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 
 import { cloneDeep as ___cloneDeep, flatMap as __flatMap } from 'lodash';
@@ -22,34 +22,63 @@ import { CreateBudgetModalComponent } from '../../components/create-budget-modal
 /** List of all active budgets on the system. */
 export class SelectBudgetPageComponent implements OnInit
 {
-  /** Overview which contains all budgets of an organisation */
-  overview$!: Observable<OrgBudgetsOverview>;
-  sharedBudgets$: Observable<any[]>;
 
-  showFilter = false;
+  private _orgBudgets$$ = inject(OrgBudgetsStore);
+  private _budgets$$ = inject(BudgetsStore);
+  private _dialog = inject(MatDialog);
+  private _logger = inject(Logger);
 
-  // budgetsLoaded: boolean = false;
+// refactored to signals
+  overview = signal<OrgBudgetsOverview | null>(null);
+  sharedBudgets = signal<any[]>([]);
+  showFilter = signal(false);
 
-  allBudgets$: Observable<{overview: BudgetRecord[], budgets: any[]}>;
 
-  constructor(private _orgBudgets$$: OrgBudgetsStore,
-              private _budgets$$: BudgetsStore,
-              private _dialog: MatDialog,
-              private _logger: Logger) 
-  { }
+  allBudgets = computed(() => {
+    const overview = this.overview();
+    const sharedBudgets = this.sharedBudgets();
+    
+    if (!overview || !sharedBudgets) {
+      return { overview: [], budgets: [] };
+    }
 
+    const flattenedOverview = __flatMap(overview);
+    const flattenedBudgets = __flatMap(sharedBudgets);
+    
+    const transformedBudgets = flattenedBudgets.map((budget: any) => {
+      budget['endYear'] = budget.startYear + budget.duration - 1;
+      return budget;
+    });
+
+    return {
+      overview: flattenedOverview,
+      budgets: transformedBudgets
+    };
+  });
+
+  private _dataEffect = effect(() => {
+  const overview$ = this._orgBudgets$$.get();
+  const sharedBudgets$ = this._budgets$$.get();
+
+  const subscription = combineLatest([overview$, sharedBudgets$])
+    .pipe(map(([overview, budgets]) => ({ overview, budgets })))
+    .subscribe({
+      next: ({ overview, budgets }) => {
+        this.overview.set(overview);
+        this.sharedBudgets.set(budgets);
+      },
+      error: (error) => {
+        this._logger.error(() => `Error loading budget data: ${error}`);
+      }
+    });
+
+  return () => subscription.unsubscribe();
+});
+  
   ngOnInit() {
-    this.overview$ = this._orgBudgets$$.get();
-    this.sharedBudgets$ = this._budgets$$.get();
-
-    this.allBudgets$ = combineLatest([this.overview$, this._budgets$$.get()])
-                      .pipe(map(([overview, budgets]) => {return {overview: __flatMap(overview), budgets: __flatMap(budgets)}}),
-                            map((overview) => {
-                              const trBudgets = overview.budgets.map((budget: any) => {budget['endYear'] = budget.startYear + budget.duration - 1; return budget;})
-                              // this.budgetsLoaded = true;
-                              return {overview: overview.overview, budgets: trBudgets}
-                            }));
   }
+
+  // Add this effect to handle observable streams
 
   applyFilter(event: Event) {
     const filterValue = (event.target as HTMLInputElement).value;
