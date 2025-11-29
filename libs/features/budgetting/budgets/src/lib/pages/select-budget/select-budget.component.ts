@@ -1,5 +1,7 @@
-import { Component, OnInit, ViewChild inject, signal, computed, effect } from '@angular/core';
+import { Component, OnInit, ViewChild inject, signal, computed, effect, ChangeDetectorRef } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
+import { provideExperimentalZonelessChangeDetection } from '@angular/core';
+
 
 import { cloneDeep as ___cloneDeep, flatMap as __flatMap } from 'lodash';
 import { Observable, combineLatest, map, tap } from 'rxjs';
@@ -18,6 +20,7 @@ import { CreateBudgetModalComponent } from '../../components/create-budget-modal
   templateUrl: './select-budget.component.html',
   styleUrls: ['./select-budget.component.scss', 
               '../../components/budget-view-styles.scss'],
+    providers: [provideExperimentalZonelessChangeDetection()] 
 })
 /** List of all active budgets on the system. */
 export class SelectBudgetPageComponent implements OnInit
@@ -27,6 +30,7 @@ export class SelectBudgetPageComponent implements OnInit
   private _budgets$$ = inject(BudgetsStore);
   private _dialog = inject(MatDialog);
   private _logger = inject(Logger);
+    private _cdr = inject(ChangeDetectorRef);
 
 // refactored to signals
   overview = signal<OrgBudgetsOverview | null>(null);
@@ -56,26 +60,16 @@ export class SelectBudgetPageComponent implements OnInit
     };
   });
 
-  private _dataEffect = effect(() => {
-  const overview$ = this._orgBudgets$$.get();
-  const sharedBudgets$ = this._budgets$$.get();
-
-  const subscription = combineLatest([overview$, sharedBudgets$])
-    .pipe(map(([overview, budgets]) => ({ overview, budgets })))
-    .subscribe({
-      next: ({ overview, budgets }) => {
-        this.overview.set(overview);
-        this.sharedBudgets.set(budgets);
-      },
-      error: (error) => {
-        this._logger.error(() => `Error loading budget data: ${error}`);
-      }
-    });
-
-  return () => subscription.unsubscribe();
-});
   
   ngOnInit() {
+    combineLatest([
+      this._orgBudgets$$.get(), 
+      this._budgets$$.get()
+    ]).subscribe(([overview, budgets]) => {
+      this.overview.set(overview);
+      this.sharedBudgets.set(budgets);
+      this._cdr.markForCheck(); 
+    });
   }
 
   // Add this effect to handle observable streams

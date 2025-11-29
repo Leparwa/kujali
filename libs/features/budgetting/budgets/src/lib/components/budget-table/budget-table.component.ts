@@ -1,9 +1,11 @@
-import { Component, EventEmitter, Input, Output, ViewChild } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, inject, Input, Output, ViewChild } from '@angular/core';
 import { MatTable, MatTableDataSource } from '@angular/material/table';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatDialog } from '@angular/material/dialog';
 import { MatSort } from '@angular/material/sort';
 import { Router } from '@angular/router';
+
+import { provideExperimentalZonelessChangeDetection } from '@angular/core';
 
 import { SubSink } from 'subsink';
 import { Observable, tap } from 'rxjs';
@@ -18,6 +20,8 @@ import { ChildBudgetsModalComponent } from '../../modals/child-budgets-modal/chi
   selector: 'app-budget-table',
   templateUrl: './budget-table.component.html',
   styleUrls: ['./budget-table.component.scss'],
+    providers: [provideExperimentalZonelessChangeDetection()] 
+
 })
 
 export class BudgetTableComponent {
@@ -29,6 +33,10 @@ export class BudgetTableComponent {
 
   @Input() budgets: {overview: BudgetRecord[], budgets: any[]};
   @Input() canPromote = false;
+  
+  private _router$$ = inject(Router);
+  private _dialog = inject(MatDialog);
+  private _cdr = inject(ChangeDetectorRef)
 
   @Output() doPromote: EventEmitter<void> = new EventEmitter();
 
@@ -41,14 +49,15 @@ export class BudgetTableComponent {
 
   overviewBudgets: BudgetRecord[] = [];
 
-  constructor(private _router$$: Router,
-              private _dialog: MatDialog,
-  ) { }
+  // constructor(private _router$$: Router,
+  //             private _dialog: MatDialog,
+  // ) { }
 
     ngOnChanges(): void {
     if (this.budgets) {
       this.overviewBudgets = this.budgets.overview;
       this.dataSource.data = this.budgets.budgets;
+      this._cdr.detectChanges();
     }
   }
 
@@ -81,6 +90,7 @@ export class BudgetTableComponent {
   ngAfterViewInit(): void {
     this.dataSource.paginator = this.paginator;
     this.dataSource.sort = this.sort;
+    this._cdr.markForCheck(); 
   }
 
   filterAccountRecords(event: Event) {
